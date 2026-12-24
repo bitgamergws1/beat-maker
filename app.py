@@ -1,4 +1,4 @@
-import io, os, subprocess, tempfile, threading
+import io, os, subprocess, tempfile
 import imageio_ffmpeg
 import librosa
 import numpy as np
@@ -18,7 +18,9 @@ def warm_up():
     y[::11025] = 1
     librosa.beat.beat_track(y=y, sr=22050, trim=False)
 
-threading.Thread(target=warm_up, daemon=True).start()
+# Must not run in a thread: Render starts gunicorn with --preload, and a worker forked
+# while another thread is still compiling hangs on its first request.
+warm_up()
 
 def make_hints(loud):
     if not loud:
