@@ -57,7 +57,10 @@ def beats():
                 ffmpeg("-i", tmp.name, "-t", "300", "-vn", "-ac", "1", "-ar", "22050", wav)
                 y, sr = librosa.load(wav, sr=None)
             env = librosa.onset.onset_strength(y=y, sr=sr)
-            tempo, frames = librosa.beat.beat_track(onset_envelope=env, sr=sr, trim=False)
+            # tempo from the middle 2 minutes: over a whole 5 min song this step runs short of memory
+            mid, half = len(env) // 2, 2600
+            bpm = librosa.feature.tempo(onset_envelope=env[max(0, mid - half):mid + half], sr=sr)[0]
+            tempo, frames = librosa.beat.beat_track(onset_envelope=env, sr=sr, bpm=float(bpm), trim=False)
             times = librosa.frames_to_time(frames, sr=sr)
             rms = librosa.feature.rms(y=y)[0]
             loud = [float(rms[i:i+10].max()) for i in frames]
