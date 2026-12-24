@@ -41,7 +41,7 @@ def beats():
         try:
             y, sr = librosa.load(tmp.name, sr=22050, mono=True, duration=300)
             env = librosa.onset.onset_strength(y=y, sr=sr)
-            tempo, frames = librosa.beat.beat_track(onset_envelope=env, sr=sr)
+            tempo, frames = librosa.beat.beat_track(onset_envelope=env, sr=sr, trim=False)
             times = librosa.frames_to_time(frames, sr=sr)
             rms = librosa.feature.rms(y=y)[0]
             loud = [float(rms[i:i+10].max()) for i in frames]

@@ -2,100 +2,219 @@
 <html lang="hi-Latn"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Beat Maker</title>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,800&display=swap" rel="stylesheet">
 <style>
-:root{--bg:#14213d;--fg:#f4f7ff;--hit:#ffc43d;--dim:#9fb0d6}
-body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.5 system-ui,sans-serif}
-main{max-width:640px;margin:auto;padding:24px 16px}
-h1{font-size:2.2rem;margin:0 0 4px}
-p{color:var(--dim)}
-input,select,button,audio{font:inherit;width:100%;box-sizing:border-box;margin:6px 0;min-height:44px}
-button{background:var(--hit);color:#14213d;border:0;border-radius:6px;font-weight:700}
-button:disabled{opacity:.5}
-#dot{width:64px;height:64px;border-radius:50%;margin:12px auto;background:var(--dim)}
-#dot.on{background:var(--hit);transform:scale(1.25)}
-#list{max-height:380px;overflow:auto}
-#list button{background:#1f3159;color:var(--fg);text-align:left;padding:8px 12px;font-weight:400;border-left:6px solid var(--dim)}
-#list .drop{border-color:#ff5d73}#list .strong{border-color:var(--hit)}#list .soft{border-color:#5ec8d8}
+:root{--bg:#e8ecf1;--card:#fff;--ink:#16202c;--mute:#566273;--line:#c5ced9;--blue:#2146d0}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Bricolage Grotesque",system-ui,sans-serif}
+main{max-width:960px;margin:auto;padding:24px 16px}
+h1{font-size:2rem;font-weight:800;margin:0}p{color:var(--mute);margin:6px 0 14px}
+button,select,.btn{font:inherit;min-height:44px;padding:6px 14px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);cursor:pointer}
+.main{background:var(--blue);border-color:var(--blue);color:#fff}button:disabled{opacity:.5}
+nav{display:flex;gap:4px;border-bottom:2px solid var(--line);margin:12px 0 18px;overflow:auto}
+nav button{border:0;background:none;border-radius:0;padding-inline:10px}
+@media(max-width:500px){nav button{flex:1;line-height:1.25}}
+nav [aria-selected=true]{box-shadow:inset 0 -3px var(--blue);font-weight:800}
+.drop{display:block;border:2px dashed var(--line);border-radius:12px;padding:28px 16px;text-align:center;background:var(--card);cursor:pointer}
+.drop.over{border-color:var(--blue)}.drop input{display:block;margin:10px auto 0;max-width:100%}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0}
+#scroll{overflow-x:auto;background:var(--ink);border-radius:12px}
+#wave{position:relative;height:150px;touch-action:pan-y;cursor:crosshair}
+canvas{width:100%;height:100%;display:block}
+#sel,#head{position:absolute;top:0;bottom:0;pointer-events:none}
+#sel{background:#7f9cff55;border-inline:2px solid #fff}#head{width:2px;background:#fff}
+.chip{border-bottom:5px solid var(--c)}.chip[aria-pressed=false]{opacity:.45;text-decoration:line-through}
+#list{max-height:360px;overflow:auto;background:var(--card);border-radius:12px}
+.cut{display:flex;gap:10px;align-items:center;border-left:6px solid var(--c);border-bottom:1px solid var(--line);padding:2px 8px}
+.cut button{border:0;background:none}.cut span{flex:1;color:var(--mute)}.cut.now{background:#dde5ff}
+video,audio{width:100%;margin:10px 0;max-height:60vh}
+button,.btn{font-weight:500;box-shadow:0 2px 0 var(--line);transition:background .15s,transform .05s;touch-action:manipulation;text-decoration:none}
+button:hover:not(:disabled),.btn:hover{background:#eef2ff;border-color:var(--blue)}
+button:active:not(:disabled){transform:translateY(2px);box-shadow:none}
+button:disabled{cursor:wait}:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.main{box-shadow:0 2px 0 #13277a;font-weight:800}.main:hover:not(:disabled){background:#1a38ad}
+.chip:hover:not(:disabled){border-bottom-color:var(--c)}nav button,.cut button{box-shadow:none}#play{min-width:130px}
+#load{background:var(--card);border-radius:12px;padding:16px;margin:12px 0}
+#steps{display:flex;flex-wrap:wrap;gap:6px 24px;margin:0 0 10px;padding-left:20px;color:var(--mute)}
+#steps .on{color:var(--blue);font-weight:800}#steps .done{color:var(--ink)}
+progress{width:100%;height:14px;accent-color:var(--blue)}#eta{flex:1}
 </style></head><body><main>
 <h1>Beat Maker</h1>
-<p>Gaana daalo, beat ke time pao. MP3, WAV, OGG, FLAC (15 MB, pehle 5 minute).</p>
-<input type="file" id="song" accept=".mp3,.wav,.ogg,.flac">
-<select id="step">
-<option value="1">Har beat</option><option value="2">Har 2nd beat</option><option value="4">Har 4th beat</option>
-</select>
-<button id="go">Beats nikaalo</button>
+<p>Gaane ke beats nikaalo aur video ke cuts unpe lagao.</p>
+<nav role="tablist">
+<button role="tab" data-tab="beats" aria-selected="true">Beat timeline</button>
+<button role="tab" data-tab="voice" aria-selected="false">Awaaz saaf karo</button>
+<button role="tab" data-tab="photo" aria-selected="false">Video se photo</button>
+</nav>
+
+<section id="beats">
+<label class="drop">Gaana yahan chhodo ya chuno. Beats apne aap niklenge.<br><small>MP3, WAV, OGG, FLAC. 15 MB tak, pehle 5 minute.</small>
+<input type="file" id="song" accept=".mp3,.wav,.ogg,.flac"></label>
 <p id="msg" role="status"></p>
+<div id="load" hidden><ol id="steps"><li>Upload</li><li>Beats dhoondna</li><li>Timeline banana</li></ol>
+<progress id="bar" max="100" value="0" aria-label="Progress"></progress>
+<div class="row"><span id="eta"></span><button id="cancel">Rok do</button></div></div>
 <div id="res" hidden>
-<audio id="player" controls></audio>
-<div id="dot"></div>
-<p>Gaane ka part kaato (seconds me). Khaali start matlab shuru se, khaali end matlab aakhir tak.</p>
-<input id="from" type="number" min="0" step="0.1" placeholder="Start, jaise 12.5" aria-label="Start second">
-<input id="to" type="number" min="0" step="0.1" placeholder="End, jaise 27" aria-label="End second">
-<button id="crop">Ye part download karo</button>
-<p id="msg3" role="status"></p>
-<p>Card dabao, gaana wahi se chalega. Hints sirf awaaz se bante hain, final faisla tumhara.</p>
+<div id="scroll"><div id="wave" tabindex="0" aria-label="Timeline. Click se jao, drag se part chuno, arrow keys se aage peeche."><canvas id="cv"></canvas><div id="sel" hidden></div><div id="head"></div></div></div>
+<audio id="player"></audio>
+<div class="row"><button id="play" class="main">Chalao</button><b id="time">0:00.0</b>
+<button id="add">Yahan beat jodo (M)</button><label>Zoom <input type="range" id="zoom" min="1" max="8" value="1"></label></div>
+<div class="row"><button id="from">Part yahan se</button><button id="to">Part yahan tak</button>
+<span id="selText">Ya timeline pe drag karke part chuno.</span></div>
+<div class="row" id="selTools" hidden><button id="loop" aria-pressed="false">Part repeat karo</button><button id="crop" class="main">Part download karo</button><button id="clear">Part hatao</button></div>
+<div class="row"><label>Cut lagao <select id="step"><option value="1">har beat pe</option><option value="2">har 2nd beat pe</option><option value="4">har 4th beat pe</option></select></label><span id="chips" class="row"></span></div>
+<p id="count"></p>
 <div id="list"></div>
-<button id="copy">List copy karo</button>
-<button id="csv">CSV download karo</button>
-</div>
-<h2>Video se photo (thumbnail)</h2>
-<input type="file" id="vid" accept="video/*">
-<video id="v" controls playsinline style="width:100%" hidden></video>
-<button id="snap">Is frame ki photo download karo</button>
-<h2>Awaaz ke tools</h2>
-<input type="file" id="voice" accept="audio/*" aria-label="Awaaz wali file">
-<button id="quiet">Chup wale hisse hatao</button>
-<button id="loud">Awaaz tez karo</button>
+<div class="row"><button id="copy">List copy karo</button><button id="csv">CSV download</button>
+<select id="fps" aria-label="Video frame rate"><option>24</option><option>25</option><option selected>30</option><option>60</option></select><span>fps</span>
+<button id="labels">Audacity labels</button></div>
+<p>Part chuna ho to list aur export sirf usi part ke, uske start se gine jaate hain. Rang sirf awaaz ke zor se bante hain, final faisla tumhara.</p>
+</div></section>
+
+<section id="voice" hidden>
+<label class="drop">Awaaz wali file chuno<input type="file" id="vfile" accept="audio/*"></label>
+<div class="row"><button id="quiet">Chup wale hisse hatao</button><button id="loud">Awaaz tez karo</button></div>
 <p id="msg2" role="status"></p>
+<div id="out" hidden><audio id="preview" controls></audio><a id="dl" class="btn">Ye file download karo</a></div>
+</section>
+
+<section id="photo" hidden>
+<label class="drop">Video chuno<input type="file" id="vid" accept="video/*"></label>
+<div id="vbox" hidden><video id="v" controls playsinline></video>
+<div class="row"><button id="back">Ek frame peeche</button><button id="next">Ek frame aage</button><button id="snap" class="main">Is frame ki photo lo</button></div></div>
+</section>
+
 <script>
-const $=id=>document.getElementById(id);
-let all=[],hints=[],picked=[];
-const TIP={drop:"Achanak tez: sabse best shot yahan",strong:"Zordaar: nayi clip, zoom ya shake",normal:"Normal: simple cut",soft:"Halka: slow motion ya text"};
+const $=id=>document.getElementById(id),P=$("player");
+const KIND={drop:["Drop","#ff4d6a","sabse best shot"],strong:["Zordaar","#ffa51f","nayi clip ya zoom"],normal:["Normal","#8fa0b8","simple cut"],soft:["Halka","#35c2b8","slow motion ya text"],mine:["Mera","#b47cff","tumhara joda hua"]};
+let beats=[],buf=null,dur=0,sel=null,off=new Set(),cuts=[],file=null;
 const clock=t=>Math.floor(t/60)+":"+(t%60).toFixed(1).padStart(4,"0");
-function draw(){
-  picked=[];$("list").replaceChildren();
-  all.forEach((t,i)=>{
-    if(i%+$("step").value)return;
-    picked.push(t);
-    const c=document.createElement("button");
-    c.className=hints[i];
-    c.textContent="Beat "+picked.length+" at "+clock(t)+". "+TIP[hints[i]];
-    c.onclick=()=>{$("player").currentTime=t;$("player").play()};
-    $("list").append(c);
+const save=(blob,name)=>{const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;a.click()};
+const decode=async f=>{const c=new AudioContext();try{return await c.decodeAudioData(await f.arrayBuffer())}finally{c.close()}};
+
+document.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>{
+  document.querySelectorAll("[data-tab]").forEach(x=>{x.setAttribute("aria-selected",x===b);$(x.dataset.tab).hidden=x!==b});
+  P.pause();if(b.dataset.tab==="beats"&&buf!==null)draw();
+});
+document.querySelectorAll(".drop").forEach(d=>{
+  const input=d.querySelector("input");
+  d.ondragover=e=>{e.preventDefault();d.classList.add("over")};
+  d.ondragleave=()=>d.classList.remove("over");
+  d.ondrop=e=>{e.preventDefault();d.classList.remove("over");if(!input.disabled&&e.dataTransfer.files.length){input.files=e.dataTransfer.files;input.onchange()}};
+});
+
+const secs=s=>{s=Math.ceil(s);return s<60?s+" sec":Math.floor(s/60)+" min "+s%60+" sec"};
+const songLength=f=>new Promise(ok=>{const a=new Audio(),u=URL.createObjectURL(f),done=d=>{URL.revokeObjectURL(u);ok(isFinite(d)?d:180)};a.onloadedmetadata=()=>done(a.duration);a.onerror=()=>done(180);setTimeout(done,3000,180);a.src=u});
+const step=(n,pct,text)=>{[...$("steps").children].forEach((li,i)=>li.className=i<n?"done":i===n?"on":"");$("bar").value=pct;$("eta").textContent=text};
+function send(f,len){
+  let rate=.1;try{rate=+localStorage.getItem("rate")||.1}catch{}
+  const est=5+Math.min(len,300)*rate;
+  return new Promise((ok,fail)=>{
+    const x=new XMLHttpRequest(),t0=Date.now();let timer,t1;
+    const end=()=>clearInterval(timer);
+    x.open("POST","/beats");x.timeout=200000;
+    x.upload.onprogress=e=>{if(!e.lengthComputable)return;const part=e.loaded/e.total,up=(Date.now()-t0)/1000*(1-part)/Math.max(part,.01);
+      step(0,part*30,"Upload "+Math.round(part*100)+"%. Kul lagbhag "+secs(up+est)+" bache.")};
+    x.upload.onload=()=>{t1=Date.now();const show=()=>{const gone=(Date.now()-t1)/1000;
+      step(1,30+62*Math.min(gone/est,1),gone<est?"Lagbhag "+secs(est-gone)+" bache.":"Andaaze se zyada lag raha hai ("+secs(gone)+"). Jawab ka intezaar hai.")};show();timer=setInterval(show,500)};
+    x.onload=()=>{end();let d;try{d=JSON.parse(x.responseText)}catch{d={error:"Server busy hai. Ek minute baad dobara try karo."}}
+      if(x.status!==200||d.error)return fail(new Error(d.error));
+      try{localStorage.setItem("rate",Math.max(.02,((Date.now()-t1)/1000-5)/Math.max(len,1)))}catch{}
+      ok(d)};
+    x.onerror=()=>{end();fail(new Error("Server se jawab nahi aaya. Internet check karo."))};
+    x.ontimeout=()=>{end();fail(new Error("Bahut der ho gayi. Chhota gaana try karo."))};
+    x.onabort=()=>{end();fail(new Error("Rok diya. Server pichhla kaam khatam karega, agli baar thoda ruk sakta hai."))};
+    $("cancel").onclick=()=>x.abort();
+    const body=new FormData();body.append("song",f);x.send(body);
   });
 }
-function text(){
-  return [...$("list").children].map(c=>c.textContent).join("\n");
-}
-$("step").onchange=draw;
-$("go").onclick=async()=>{
-  const file=$("song").files[0];
-  if(!file){$("msg").textContent="Pehle gaana select karo.";return}
-  const body=new FormData();body.append("song",file);
-  $("go").disabled=true;$("res").hidden=true;
-  $("msg").textContent="Sun raha hoon... pehli baar thoda time lag sakta hai.";
+$("song").onchange=async()=>{
+  const f=$("song").files[0];if(!f)return;
+  if(f.size>15*1024*1024){$("msg").textContent="File 15 MB se chhoti rakho.";return}
+  $("song").disabled=true;$("res").hidden=true;P.pause();
+  $("msg").textContent=f.name;$("load").hidden=false;$("cancel").hidden=false;step(0,0,"Shuru kar raha hoon.");
   try{
-    const r=await fetch("/beats",{method:"POST",body});
-    const d=await r.json();
-    if(!r.ok)throw new Error(d.error);
-    all=d.beats;hints=d.hints;draw();
-    $("player").src=URL.createObjectURL(file);
-    $("res").hidden=false;
-    $("msg").textContent=all.length+" beats mile, lagbhag "+d.bpm+" BPM.";
-  }catch(e){$("msg").textContent=e.message||"Server se jawab nahi aaya."}
-  $("go").disabled=false;
+    const d=await send(f,await songLength(f));
+    $("cancel").hidden=true;step(2,94,"Bas thoda aur.");
+    file=f;buf=await decode(f).catch(()=>false);
+    P.src=URL.createObjectURL(f);
+    dur=buf?buf.duration:await new Promise(ok=>P.onloadedmetadata=()=>ok(P.duration));
+    beats=d.beats.map((t,i)=>({t,k:d.hints[i],i}));
+    sel=null;off.clear();document.querySelectorAll(".chip").forEach(c=>c.setAttribute("aria-pressed",true));
+    $("zoom").value=1;$("res").hidden=false;draw();
+    $("msg").textContent=f.name+": "+beats.length+" beats, lagbhag "+d.bpm+" BPM.";
+  }catch(e){$("msg").textContent=e.message}
+  $("load").hidden=true;$("song").disabled=false;$("song").value="";
 };
+
+function draw(){
+  const step=+$("step").value;
+  cuts=beats.filter(b=>(b.k==="mine"||b.i%step===0)&&!off.has(b.k)&&(!sel||(b.t>=sel[0]&&b.t<sel[1]))).sort((a,b)=>a.t-b.t);
+  const z=+$("zoom").value;$("wave").style.width=z*100+"%";$("wave").style.touchAction=z>1?"pan-x pan-y":"pan-y";
+  const c=$("cv"),w=c.width=Math.max(1,$("wave").clientWidth),g=c.getContext("2d");c.height=150;
+  if(buf){const d=buf.getChannelData(0),n=d.length/w;g.fillStyle="#5d708c";
+    for(let x=0;x<w;x++){let m=0;for(let i=Math.floor(x*n);i<(x+1)*n;i+=8)m=Math.max(m,Math.abs(d[i]||0));g.fillRect(x,75-m*65,1,m*130+1)}}
+  cuts.forEach(b=>{g.fillStyle=KIND[b.k][1];g.fillRect(b.t/dur*w,0,2,150)});
+  $("sel").hidden=$("selTools").hidden=!sel;
+  if(sel){$("sel").style.left=sel[0]/dur*100+"%";$("sel").style.width=(sel[1]-sel[0])/dur*100+"%"}
+  $("selText").textContent=sel?"Part: "+clock(sel[0])+" se "+clock(sel[1]):"Ya timeline pe drag karke part chuno.";
+  $("count").textContent=cuts.length?cuts.length+" cuts. Time dabao to wahi se chalega, × se cut hatao.":"Koi cut nahi. Rang wale filter wapas on karo ya beat jodo.";
+  $("list").replaceChildren(...cuts.map((b,n)=>{
+    const row=document.createElement("div");row.className="cut";row.style.setProperty("--c",KIND[b.k][1]);
+    row.innerHTML="<button></button><span></span><button aria-label='Cut hatao'>×</button>";
+    const [go,info,del]=row.children;
+    go.textContent=(n+1)+".  "+clock(b.t-(sel?sel[0]:0));info.textContent=KIND[b.k][0]+": "+KIND[b.k][2];
+    go.onclick=()=>{P.currentTime=b.t;P.play()};
+    del.onclick=()=>{beats=beats.filter(x=>x!==b);const y=$("list").scrollTop;draw();$("list").scrollTop=y};
+    return row;
+  }));
+}
+$("chips").append(...Object.entries(KIND).map(([k,[name,color]])=>{
+  const b=document.createElement("button");b.className="chip";b.textContent=name;b.style.setProperty("--c",color);b.setAttribute("aria-pressed",true);
+  b.onclick=()=>{off.has(k)?off.delete(k):off.add(k);b.setAttribute("aria-pressed",!off.has(k));draw()};return b;
+}));
+$("step").onchange=$("zoom").oninput=draw;onresize=()=>{if(dur&&!$("res").hidden&&!$("beats").hidden)draw()};
+
+const toggle=()=>P.paused?P.play():P.pause();
+$("play").onclick=toggle;
+P.onplay=()=>$("play").textContent="Roko";P.onpause=()=>$("play").textContent="Chalao";
+const addBeat=()=>{beats.push({t:+P.currentTime.toFixed(3),k:"mine"});draw()};
+$("add").onclick=addBeat;
+const setSel=(a,b)=>{sel=Math.abs(b-a)>.2?[Math.min(a,b),Math.max(a,b)]:null;draw()};
+$("from").onclick=()=>setSel(P.currentTime,sel&&sel[1]>P.currentTime?sel[1]:dur);
+$("to").onclick=()=>setSel(sel&&sel[0]<P.currentTime?sel[0]:0,P.currentTime);
+$("clear").onclick=()=>{sel=null;$("loop").setAttribute("aria-pressed",false);$("loop").classList.remove("main");draw()};
+$("loop").onclick=()=>{const on=$("loop").getAttribute("aria-pressed")!=="true";$("loop").setAttribute("aria-pressed",on);$("loop").classList.toggle("main",on);if(on&&sel){P.currentTime=sel[0];P.play()}};
+
+let down=null;
+const at=e=>{const r=$("wave").getBoundingClientRect();return Math.max(0,Math.min(1,(e.clientX-r.left)/r.width))*dur};
+$("wave").onpointerdown=e=>{down={t:at(e),x:e.clientX};$("wave").setPointerCapture(e.pointerId)};
+$("wave").onpointermove=e=>{if(down&&Math.abs(e.clientX-down.x)>6){down.drag=true;const t=at(e);$("sel").hidden=false;$("sel").style.left=Math.min(t,down.t)/dur*100+"%";$("sel").style.width=Math.abs(t-down.t)/dur*100+"%"}};
+$("wave").onpointerup=e=>{if(!down)return;down.drag?setSel(down.t,at(e)):P.currentTime=down.t;down=null};
+$("wave").onpointercancel=()=>{down=null;draw()};
+addEventListener("keydown",e=>{
+  if($("res").hidden||$("beats").hidden||e.ctrlKey||e.metaKey||e.target.matches("select,input:not([type=range])"))return;
+  if((e.code==="Space"&&e.target.matches("button,input"))||(e.key.startsWith("Arrow")&&e.target.matches("input")))return;
+  if(e.code==="Space"){e.preventDefault();toggle()}
+  if(e.key.toLowerCase()==="m")addBeat();
+  if(e.key==="ArrowLeft"||e.key==="ArrowRight"){e.preventDefault();P.currentTime+=e.key==="ArrowLeft"?-1:1}
+});
+let last=null;
 (function tick(){
-  const t=$("player").currentTime;
-  $("dot").className=!$("player").paused&&picked.some(b=>t>=b&&t<b+.12)?"on":"";
+  const t=P.currentTime;
+  if(sel&&!P.paused&&$("loop").getAttribute("aria-pressed")==="true"&&(t>=sel[1]||t<sel[0]-.3))P.currentTime=sel[0];
+  if(dur){$("head").style.left=Math.min(100,t/dur*100)+"%";$("time").textContent=clock(t);
+    const n=cuts.findLastIndex(b=>b.t<=t+.02),row=$("list").children[n];
+    if(row!==last){last?.classList.remove("now");row?.classList.add("now");last=row}
+    if(!P.paused){const s=$("scroll"),x=t/dur*$("wave").clientWidth;if(x<s.scrollLeft||x>s.scrollLeft+s.clientWidth-20)s.scrollLeft=x-30}}
   requestAnimationFrame(tick);
 })();
-$("copy").onclick=()=>navigator.clipboard.writeText(text()).then(()=>$("msg").textContent="List copy ho gayi.");
-$("csv").onclick=()=>{
-  const a=document.createElement("a");
-  a.href=URL.createObjectURL(new Blob(["seconds,frame_30fps\n"+picked.map(t=>t+","+Math.round(t*30)).join("\n")],{type:"text/csv"}));
-  a.download="beats.csv";a.click();
-};
+
+const rel=()=>cuts.map(b=>({...b,r:b.t-(sel?sel[0]:0)}));
+$("copy").onclick=()=>navigator.clipboard.writeText(rel().map((b,n)=>(n+1)+". "+clock(b.r)+"  "+KIND[b.k][0]).join("\n")).then(()=>$("count").textContent="List copy ho gayi.",()=>$("count").textContent="Copy nahi hui. CSV download karo.");
+$("csv").onclick=()=>save(new Blob(["seconds,frame_"+$("fps").value+"fps,type\n"+rel().map(b=>b.r.toFixed(3)+","+Math.round(b.r*$("fps").value)+","+b.k).join("\n")],{type:"text/csv"}),"beats.csv");
+$("labels").onclick=()=>save(new Blob([rel().map(b=>b.r.toFixed(3)+"\t"+b.r.toFixed(3)+"\t"+KIND[b.k][0]).join("\n")],{type:"text/plain"}),"labels.txt");
+
 function wav(buf,a,b){
   const sr=buf.sampleRate,ch=buf.numberOfChannels,s=Math.floor(a*sr),n=Math.floor(b*sr)-s;
   const v=new DataView(new ArrayBuffer(44+n*ch*2));
@@ -105,56 +224,52 @@ function wav(buf,a,b){
   v.setUint32(24,sr,true);v.setUint32(28,sr*ch*2,true);v.setUint16(32,ch*2,true);v.setUint16(34,16,true);
   str(36,"data");v.setUint32(40,n*ch*2,true);
   const data=Array.from({length:ch},(_,c)=>buf.getChannelData(c));
-  for(let i=0,o=44;i<n;i++)for(let c=0;c<ch;c++,o+=2)
-    v.setInt16(o,Math.max(-1,Math.min(1,data[c][s+i]))*32767,true);
+  for(let i=0,o=44;i<n;i++)for(let c=0;c<ch;c++,o+=2)v.setInt16(o,Math.max(-1,Math.min(1,data[c][s+i]))*32767,true);
   return new Blob([v],{type:"audio/wav"});
 }
 $("crop").onclick=async()=>{
-  try{
-    const ctx=new AudioContext();
-    const buf=await ctx.decodeAudioData(await $("song").files[0].arrayBuffer());
-    ctx.close();
-    const a=Number($("from").value),b=Math.min(Number($("to").value)||buf.duration,buf.duration);
-    if(!(a>=0&&b>a)){$("msg3").textContent="End, start se bada rakho.";return}
-    const l=document.createElement("a");
-    l.href=URL.createObjectURL(wav(buf,a,b));l.download="part.wav";l.click();
-    const inside=all.filter(t=>t>=a&&t<b).map(t=>(t-a).toFixed(3));
-    $("msg3").textContent="Part download ho gaya. Iske andar beats: "+(inside.join(", ")||"koi nahi");
-  }catch(e){$("msg3").textContent="Ye part kat nahi paya. Dusri file try karo."}
+  const btn=$("crop");btn.disabled=true;btn.textContent="Ban raha hai...";await new Promise(r=>setTimeout(r,50));
+  try{if(!buf)buf=await decode(file);save(wav(buf,sel[0],Math.min(sel[1],buf.duration)),"part.wav")}
+  catch{$("msg").textContent="Ye part kat nahi paya. Dusri file try karo."}
+  btn.disabled=false;btn.textContent="Part download karo";
 };
-const save=(blob,name)=>{const l=document.createElement("a");l.href=URL.createObjectURL(blob);l.download=name;l.click()};
-$("vid").onchange=()=>{const f=$("vid").files[0];if(f){$("v").src=URL.createObjectURL(f);$("v").hidden=false}};
-$("snap").onclick=()=>{
-  const v=$("v");
-  if(!v.videoWidth){$("msg2").textContent="Pehle video chuno.";return}
-  const c=document.createElement("canvas");c.width=v.videoWidth;c.height=v.videoHeight;
-  c.getContext("2d").drawImage(v,0,0);c.toBlob(b=>save(b,"thumbnail.png"));
-};
-async function audioTool(change,name){
-  const f=$("voice").files[0];
-  if(!f){$("msg2").textContent="Pehle awaaz wali file chuno.";return}
-  try{
-    const ctx=new AudioContext(),buf=await ctx.decodeAudioData(await f.arrayBuffer());
-    const out=change(ctx,buf);ctx.close();
-    save(wav(out,0,out.duration),name);
-    $("msg2").textContent="Ho gaya. Sunkar check kar lo.";
-  }catch(e){$("msg2").textContent="Ye file process nahi hui. Chhoti ya dusri file try karo."}
-}
+
 const channels=b=>Array.from({length:b.numberOfChannels},(_,c)=>b.getChannelData(c));
-$("quiet").onclick=()=>audioTool((ctx,buf)=>{
+async function audioTool(change,name){
+  const f=$("vfile").files[0];
+  if(!f){$("msg2").textContent="Pehle file chuno.";return}
+  $("msg2").textContent="Kaam chal raha hai, lambi file mein kuch second lagenge.";$("out").hidden=true;
+  $("quiet").disabled=$("loud").disabled=true;await new Promise(r=>setTimeout(r,50));
+  try{
+    const src=await decode(f),before=src.duration,out=change(src),blob=wav(out,0,out.duration);
+    $("preview").src=$("dl").href=URL.createObjectURL(blob);$("dl").download=name;$("out").hidden=false;
+    $("msg2").textContent="Pehle "+clock(before)+", ab "+clock(out.duration)+". Sunke check karo, phir download.";
+  }catch{$("msg2").textContent="Ye file process nahi hui. Chhoti ya dusri file try karo."}
+  $("quiet").disabled=$("loud").disabled=false;
+}
+$("vfile").onchange=()=>{$("out").hidden=true;$("msg2").textContent=$("vfile").files[0]?.name||""};
+$("quiet").onclick=()=>audioTool(buf=>{
   const d=channels(buf),size=Math.floor(buf.sampleRate*.05),keep=[];
   for(let s=0;s<buf.length;s+=size)keep.push(d.some(x=>x.subarray(s,s+size).some(n=>Math.abs(n)>.02)));
   const use=keep.map((_,i)=>keep.slice(Math.max(0,i-3),i+4).some(Boolean));
   const n=use.reduce((t,u,i)=>t+(u?Math.min(size,buf.length-i*size):0),0);
-  const out=ctx.createBuffer(d.length,n,buf.sampleRate);
-  d.forEach((x,c)=>{const y=out.getChannelData(c);let o=0;
-    use.forEach((u,i)=>{if(u){const part=x.subarray(i*size,(i+1)*size);y.set(part,o);o+=part.length}})});
+  const out=new AudioBuffer({numberOfChannels:d.length,length:n,sampleRate:buf.sampleRate});
+  d.forEach((x,c)=>{const y=out.getChannelData(c);let o=0;use.forEach((u,i)=>{if(u){const part=x.subarray(i*size,(i+1)*size);y.set(part,o);o+=part.length}})});
   return out;
 },"no-silence.wav");
-$("loud").onclick=()=>audioTool((ctx,buf)=>{
+$("loud").onclick=()=>audioTool(buf=>{
   const d=channels(buf);let peak=0;
   d.forEach(x=>x.forEach(n=>{peak=Math.max(peak,Math.abs(n))}));
   if(peak)d.forEach(x=>x.forEach((n,i)=>{x[i]=n*.95/peak}));
   return buf;
 },"loud.wav");
+
+$("vid").onchange=()=>{const f=$("vid").files[0];if(f){$("v").src=URL.createObjectURL(f);$("vbox").hidden=false}};
+const nudge=d=>{$("v").pause();$("v").currentTime+=d/30};
+$("back").onclick=()=>nudge(-1);$("next").onclick=()=>nudge(1);
+$("snap").onclick=()=>{
+  const v=$("v");if(!v.videoWidth)return;
+  const c=document.createElement("canvas");c.width=v.videoWidth;c.height=v.videoHeight;
+  c.getContext("2d").drawImage(v,0,0);c.toBlob(b=>save(b,"thumbnail.png"));
+};
 </script></main></body></html>
