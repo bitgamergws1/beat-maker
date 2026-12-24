@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="hi-Latn"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Beat Maker</title>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,800&display=swap" rel="stylesheet">
 <style>
@@ -38,6 +38,12 @@ button:disabled{cursor:wait}:focus-visible{outline:3px solid var(--blue);outline
 #steps{display:flex;flex-wrap:wrap;gap:6px 24px;margin:0 0 10px;padding-left:20px;color:var(--mute)}
 #steps .on{color:var(--blue);font-weight:800}#steps .done{color:var(--ink)}
 progress{width:100%;height:14px;accent-color:var(--blue)}#eta{flex:1}
+.drop{position:relative}.drop input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}.drop:focus-within{outline:3px solid var(--blue)}
+.pick{display:block;width:max-content;margin:12px auto 0;padding:10px 22px;border-radius:8px;background:var(--blue);color:#fff;font-weight:800}
+#res{padding-bottom:110px}
+#dock{position:fixed;left:0;right:0;bottom:0;z-index:9;display:flex;flex-wrap:wrap;justify-content:center;gap:6px;padding:6px 8px calc(8px + env(safe-area-inset-bottom));background:var(--card);border-top:2px solid var(--line)}
+#dock b{flex-basis:100%;text-align:center}#dock.hit{border-top-color:var(--blue);background:#cdd9ff}#dock button{min-height:52px;padding-inline:10px}
+#dock{display:grid;grid-template-columns:repeat(5,minmax(0,110px))}#dock b{grid-column:1/-1}#dock button,#dock #play{min-width:0;padding-inline:2px;font-size:.9rem;white-space:nowrap}
 </style></head><body><main>
 <h1>Beat Maker</h1>
 <p>Gaane ke beats nikaalo aur video ke cuts unpe lagao.</p>
@@ -48,8 +54,8 @@ progress{width:100%;height:14px;accent-color:var(--blue)}#eta{flex:1}
 </nav>
 
 <section id="beats">
-<label class="drop">Gaana yahan chhodo ya chuno. Beats apne aap niklenge.<br><small>MP3, WAV, OGG, FLAC. 15 MB tak, pehle 5 minute.</small>
-<input type="file" id="song" accept=".mp3,.wav,.ogg,.flac"></label>
+<label class="drop">Gaana yahan chhodo ya chuno. Beats apne aap niklenge.<br><small>MP3, M4A, WAV, OGG, FLAC. 15 MB tak, pehle 5 minute.</small>
+<span class="pick">Gaana chuno</span><input type="file" id="song" accept="audio/*,.mp3,.m4a,.aac,.wav,.ogg,.flac"></label>
 <p id="msg" role="status"></p>
 <div id="load" hidden><ol id="steps"><li>Upload</li><li>Beats dhoondna</li><li>Timeline banana</li></ol>
 <progress id="bar" max="100" value="0" aria-label="Progress"></progress>
@@ -57,29 +63,33 @@ progress{width:100%;height:14px;accent-color:var(--blue)}#eta{flex:1}
 <div id="res" hidden>
 <div id="scroll"><div id="wave" tabindex="0" aria-label="Timeline. Click se jao, drag se part chuno, arrow keys se aage peeche."><canvas id="cv"></canvas><div id="sel" hidden></div><div id="head"></div></div></div>
 <audio id="player"></audio>
-<div class="row"><button id="play" class="main">Chalao</button><b id="time">0:00.0</b>
-<button id="add">Yahan beat jodo (M)</button><label>Zoom <input type="range" id="zoom" min="1" max="8" value="1"></label></div>
+<div id="dock"><b id="time">0:00.0</b><button id="pc" aria-label="Pichhla cut">◀ Cut</button><button id="play" class="main">Chalao</button><button id="nc" aria-label="Agla cut">Cut ▶</button><button id="add">+ Beat</button><button id="undo" disabled>Undo</button></div>
+<button id="fresh" hidden>Dobara analysis karo</button>
+<div class="row"><button id="speed">Speed 1x</button><button id="tick" aria-pressed="false">Cut pe tick aur vibrate</button></div>
+<div class="row">Sync: <button data-shift="-0.05">Beats 50ms pehle</button><button data-shift="0.05">50ms baad</button></div>
+<div class="row"><label>Zoom <input type="range" id="zoom" min="1" max="8" value="1"></label></div>
 <div class="row"><button id="from">Part yahan se</button><button id="to">Part yahan tak</button>
 <span id="selText">Ya timeline pe drag karke part chuno.</span></div>
 <div class="row" id="selTools" hidden><button id="loop" aria-pressed="false">Part repeat karo</button><button id="crop" class="main">Part download karo</button><button id="clear">Part hatao</button></div>
 <div class="row"><label>Cut lagao <select id="step"><option value="1">har beat pe</option><option value="2">har 2nd beat pe</option><option value="4">har 4th beat pe</option></select></label><span id="chips" class="row"></span></div>
 <p id="count"></p>
 <div id="list"></div>
-<div class="row"><button id="copy">List copy karo</button><button id="csv">CSV download</button>
+<div class="row"><button id="share" class="main" hidden>Share karo</button><button id="copy">List copy karo</button><button id="csv">CSV download</button>
 <select id="fps" aria-label="Video frame rate"><option>24</option><option>25</option><option selected>30</option><option>60</option></select><span>fps</span>
 <button id="labels">Audacity labels</button></div>
 <p>Part chuna ho to list aur export sirf usi part ke, uske start se gine jaate hain. Rang sirf awaaz ke zor se bante hain, final faisla tumhara.</p>
 </div></section>
 
 <section id="voice" hidden>
-<label class="drop">Awaaz wali file chuno<input type="file" id="vfile" accept="audio/*"></label>
-<div class="row"><button id="quiet">Chup wale hisse hatao</button><button id="loud">Awaaz tez karo</button></div>
+<label class="drop">Awaaz wali file chuno<span class="pick">Audio chuno</span><input type="file" id="vfile" accept="audio/*"></label>
+<div class="row"><label><input type="checkbox" id="noise" checked> Shor kam karo</label><label><input type="checkbox" id="silence" checked> Khamoshi hatao</label><label><input type="checkbox" id="loudness" checked> Awaaz barabar karo</label></div>
+<div class="row"><button id="clean" class="main">Saaf karo</button></div>
 <p id="msg2" role="status"></p>
 <div id="out" hidden><audio id="preview" controls></audio><a id="dl" class="btn">Ye file download karo</a></div>
 </section>
 
 <section id="photo" hidden>
-<label class="drop">Video chuno<input type="file" id="vid" accept="video/*"></label>
+<label class="drop">Video chuno<span class="pick">Video chuno</span><input type="file" id="vid" accept="video/*"></label>
 <div id="vbox" hidden><video id="v" controls playsinline></video>
 <div class="row"><button id="back">Ek frame peeche</button><button id="next">Ek frame aage</button><button id="snap" class="main">Is frame ki photo lo</button></div></div>
 </section>
@@ -87,14 +97,16 @@ progress{width:100%;height:14px;accent-color:var(--blue)}#eta{flex:1}
 <script>
 const $=id=>document.getElementById(id),P=$("player");
 const KIND={drop:["Drop","#ff4d6a","sabse best shot"],strong:["Zordaar","#ffa51f","nayi clip ya zoom"],normal:["Normal","#8fa0b8","simple cut"],soft:["Halka","#35c2b8","slow motion ya text"],mine:["Mera","#b47cff","tumhara joda hua"]};
-let beats=[],buf=null,dur=0,sel=null,off=new Set(),cuts=[],file=null;
+let beats=[],buf=null,dur=0,sel=null,off=new Set(),cuts=[],peaks=[],seconds=0,file=null,hist=[],bpm=0,ac=null;
+const key=f=>"proj:"+f.name+":"+f.size;
+const undoable=()=>{hist.push(beats.slice());if(hist.length>50)hist.shift()};
 const clock=t=>Math.floor(t/60)+":"+(t%60).toFixed(1).padStart(4,"0");
 const save=(blob,name)=>{const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;a.click()};
 const decode=async f=>{const c=new AudioContext();try{return await c.decodeAudioData(await f.arrayBuffer())}finally{c.close()}};
 
 document.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>{
   document.querySelectorAll("[data-tab]").forEach(x=>{x.setAttribute("aria-selected",x===b);$(x.dataset.tab).hidden=x!==b});
-  P.pause();if(b.dataset.tab==="beats"&&buf!==null)draw();
+  P.pause();if(b.dataset.tab==="beats"&&dur)draw();
 });
 document.querySelectorAll(".drop").forEach(d=>{
   const input=d.querySelector("input");
@@ -128,32 +140,40 @@ function send(f,len){
     const body=new FormData();body.append("song",f);x.send(body);
   });
 }
-$("song").onchange=async()=>{
-  const f=$("song").files[0];if(!f)return;
+$("song").onchange=()=>{const f=$("song").files[0];if(f)load(f)};
+async function load(f){
   if(f.size>15*1024*1024){$("msg").textContent="File 15 MB se chhoti rakho.";return}
-  $("song").disabled=true;$("res").hidden=true;P.pause();
+  $("song").disabled=true;$("fresh").hidden=true;$("res").hidden=true;P.pause();
   $("msg").textContent=f.name;$("load").hidden=false;$("cancel").hidden=false;step(0,0,"Shuru kar raha hoon.");
   try{
-    const d=await send(f,await songLength(f));
+    let saved=null;try{saved=JSON.parse(localStorage.getItem(key(f)))}catch{}
+    if(!saved?.peaks)saved=null;
+    let stopped=false;$("cancel").onclick=()=>stopped=true;
+    const len=saved?0:await songLength(f);
+    if(stopped)throw new Error("Rok diya.");
+    const d=saved?saved:await send(f,len);
     $("cancel").hidden=true;step(2,94,"Bas thoda aur.");
-    file=f;buf=await decode(f).catch(()=>false);
+    file=f;buf=null;peaks=d.peaks;seconds=d.seconds;
     P.src=URL.createObjectURL(f);
-    dur=buf?buf.duration:await new Promise(ok=>P.onloadedmetadata=()=>ok(P.duration));
-    beats=d.beats.map((t,i)=>({t,k:d.hints[i],i}));
+    dur=await new Promise(ok=>{P.onloadedmetadata=()=>ok(isFinite(P.duration)?P.duration:seconds);P.onerror=()=>ok(seconds);setTimeout(ok,4000,seconds)});
+    beats=saved?saved.beats:d.beats.map((t,i)=>({t,k:d.hints[i],i}));bpm=d.bpm;hist=[];$("step").value=saved?saved.step:"1";$("fresh").hidden=!saved;
     sel=null;off.clear();document.querySelectorAll(".chip").forEach(c=>c.setAttribute("aria-pressed",true));
     $("zoom").value=1;$("res").hidden=false;draw();
-    $("msg").textContent=f.name+": "+beats.length+" beats, lagbhag "+d.bpm+" BPM.";
+    $("msg").textContent=f.name+": "+beats.length+" beats, lagbhag "+d.bpm+" BPM."+(saved?" Pichhli baar ka edit wapas aa gaya.":"");
   }catch(e){$("msg").textContent=e.message}
   $("load").hidden=true;$("song").disabled=false;$("song").value="";
-};
+}
+$("fresh").onclick=()=>{try{localStorage.removeItem(key(file))}catch{}load(file)};
 
 function draw(){
+  $("undo").disabled=!hist.length;
+  if(file)try{localStorage.setItem(key(file),JSON.stringify({beats,bpm,peaks,seconds,step:$("step").value}))}catch{}
   const step=+$("step").value;
   cuts=beats.filter(b=>(b.k==="mine"||b.i%step===0)&&!off.has(b.k)&&(!sel||(b.t>=sel[0]&&b.t<sel[1]))).sort((a,b)=>a.t-b.t);
   const z=+$("zoom").value;$("wave").style.width=z*100+"%";$("wave").style.touchAction=z>1?"pan-x pan-y":"pan-y";
   const c=$("cv"),w=c.width=Math.max(1,$("wave").clientWidth),g=c.getContext("2d");c.height=150;
-  if(buf){const d=buf.getChannelData(0),n=d.length/w;g.fillStyle="#5d708c";
-    for(let x=0;x<w;x++){let m=0;for(let i=Math.floor(x*n);i<(x+1)*n;i+=8)m=Math.max(m,Math.abs(d[i]||0));g.fillRect(x,75-m*65,1,m*130+1)}}
+  if(peaks.length){g.fillStyle="#5d708c";
+    for(let x=0;x<w;x++){const m=Math.min(1,peaks[Math.floor(x/w*dur/seconds*peaks.length)]||0);g.fillRect(x,75-m*65,1,m*130+1)}}
   cuts.forEach(b=>{g.fillStyle=KIND[b.k][1];g.fillRect(b.t/dur*w,0,2,150)});
   $("sel").hidden=$("selTools").hidden=!sel;
   if(sel){$("sel").style.left=sel[0]/dur*100+"%";$("sel").style.width=(sel[1]-sel[0])/dur*100+"%"}
@@ -165,7 +185,7 @@ function draw(){
     const [go,info,del]=row.children;
     go.textContent=(n+1)+".  "+clock(b.t-(sel?sel[0]:0));info.textContent=KIND[b.k][0]+": "+KIND[b.k][2];
     go.onclick=()=>{P.currentTime=b.t;P.play()};
-    del.onclick=()=>{beats=beats.filter(x=>x!==b);const y=$("list").scrollTop;draw();$("list").scrollTop=y};
+    del.onclick=()=>{undoable();beats=beats.filter(x=>x!==b);const y=$("list").scrollTop;draw();$("list").scrollTop=y};
     return row;
   }));
 }
@@ -178,13 +198,32 @@ $("step").onchange=$("zoom").oninput=draw;onresize=()=>{if(dur&&!$("res").hidden
 const toggle=()=>P.paused?P.play():P.pause();
 $("play").onclick=toggle;
 P.onplay=()=>$("play").textContent="Roko";P.onpause=()=>$("play").textContent="Chalao";
-const addBeat=()=>{beats.push({t:+P.currentTime.toFixed(3),k:"mine"});draw()};
+const addBeat=()=>{undoable();navigator.vibrate?.(20);beats.push({t:+P.currentTime.toFixed(3),k:"mine"});draw()};
 $("add").onclick=addBeat;
 const setSel=(a,b)=>{sel=Math.abs(b-a)>.2?[Math.min(a,b),Math.max(a,b)]:null;draw()};
 $("from").onclick=()=>setSel(P.currentTime,sel&&sel[1]>P.currentTime?sel[1]:dur);
 $("to").onclick=()=>setSel(sel&&sel[0]<P.currentTime?sel[0]:0,P.currentTime);
 $("clear").onclick=()=>{sel=null;$("loop").setAttribute("aria-pressed",false);$("loop").classList.remove("main");draw()};
 $("loop").onclick=()=>{const on=$("loop").getAttribute("aria-pressed")!=="true";$("loop").setAttribute("aria-pressed",on);$("loop").classList.toggle("main",on);if(on&&sel){P.currentTime=sel[0];P.play()}};
+
+$("undo").onclick=()=>{if(hist.length){beats=hist.pop();draw()}};
+document.querySelectorAll("[data-shift]").forEach(x=>x.onclick=()=>{undoable();beats=beats.map(b=>({...b,t:Math.max(0,b.t+ +x.dataset.shift)}));draw()});
+const jump=d=>{const t=P.currentTime,b=d>0?cuts.find(c=>c.t>t+.05):cuts.findLast(c=>c.t<t-.3);if(b)P.currentTime=b.t};
+$("pc").onclick=()=>jump(-1);$("nc").onclick=()=>jump(1);
+$("speed").onclick=()=>{const r={1:.75,.75:.5,.5:1}[P.playbackRate]||1;P.defaultPlaybackRate=P.playbackRate=r;$("speed").textContent="Speed "+r+"x"};
+$("tick").onclick=()=>{const on=$("tick").getAttribute("aria-pressed")!=="true";$("tick").setAttribute("aria-pressed",on);$("tick").classList.toggle("main",on);if(on){ac??=new AudioContext();ac.resume()}};
+function pulse(){
+  $("dock").classList.add("hit");setTimeout(()=>$("dock").classList.remove("hit"),120);
+  if($("tick").getAttribute("aria-pressed")!=="true")return;
+  navigator.vibrate?.(25);
+  const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=1500;g.gain.value=.25;o.connect(g).connect(ac.destination);o.start();o.stop(ac.currentTime+.04);
+}
+const text=()=>rel().map((b,n)=>(n+1)+". "+clock(b.r)+"  "+KIND[b.k][0]).join("\n");
+$("share").hidden=!navigator.share;
+$("share").onclick=()=>navigator.share({title:"Beat cuts",text:text()}).catch(()=>{});
+let wake=null;
+P.addEventListener("play",async()=>{try{wake=await navigator.wakeLock?.request("screen")}catch{}});
+P.addEventListener("pause",()=>{wake?.release();wake=null});
 
 let down=null;
 const at=e=>{const r=$("wave").getBoundingClientRect();return Math.max(0,Math.min(1,(e.clientX-r.left)/r.width))*dur};
@@ -205,7 +244,7 @@ let last=null;
   if(sel&&!P.paused&&$("loop").getAttribute("aria-pressed")==="true"&&(t>=sel[1]||t<sel[0]-.3))P.currentTime=sel[0];
   if(dur){$("head").style.left=Math.min(100,t/dur*100)+"%";$("time").textContent=clock(t);
     const n=cuts.findLastIndex(b=>b.t<=t+.02),row=$("list").children[n];
-    if(row!==last){last?.classList.remove("now");row?.classList.add("now");last=row}
+    if(row!==last){last?.classList.remove("now");row?.classList.add("now");last=row;if(row&&!P.paused)pulse()}
     if(!P.paused){const s=$("scroll"),x=t/dur*$("wave").clientWidth;if(x<s.scrollLeft||x>s.scrollLeft+s.clientWidth-20)s.scrollLeft=x-30}}
   requestAnimationFrame(tick);
 })();
@@ -234,35 +273,26 @@ $("crop").onclick=async()=>{
   btn.disabled=false;btn.textContent="Part download karo";
 };
 
-const channels=b=>Array.from({length:b.numberOfChannels},(_,c)=>b.getChannelData(c));
-async function audioTool(change,name){
-  const f=$("vfile").files[0];
-  if(!f){$("msg2").textContent="Pehle file chuno.";return}
-  $("msg2").textContent="Kaam chal raha hai, lambi file mein kuch second lagenge.";$("out").hidden=true;
-  $("quiet").disabled=$("loud").disabled=true;await new Promise(r=>setTimeout(r,50));
-  try{
-    const src=await decode(f),before=src.duration,out=change(src),blob=wav(out,0,out.duration);
-    $("preview").src=$("dl").href=URL.createObjectURL(blob);$("dl").download=name;$("out").hidden=false;
-    $("msg2").textContent="Pehle "+clock(before)+", ab "+clock(out.duration)+". Sunke check karo, phir download.";
-  }catch{$("msg2").textContent="Ye file process nahi hui. Chhoti ya dusri file try karo."}
-  $("quiet").disabled=$("loud").disabled=false;
-}
 $("vfile").onchange=()=>{$("out").hidden=true;$("msg2").textContent=$("vfile").files[0]?.name||""};
-$("quiet").onclick=()=>audioTool(buf=>{
-  const d=channels(buf),size=Math.floor(buf.sampleRate*.05),keep=[];
-  for(let s=0;s<buf.length;s+=size)keep.push(d.some(x=>x.subarray(s,s+size).some(n=>Math.abs(n)>.02)));
-  const use=keep.map((_,i)=>keep.slice(Math.max(0,i-3),i+4).some(Boolean));
-  const n=use.reduce((t,u,i)=>t+(u?Math.min(size,buf.length-i*size):0),0);
-  const out=new AudioBuffer({numberOfChannels:d.length,length:n,sampleRate:buf.sampleRate});
-  d.forEach((x,c)=>{const y=out.getChannelData(c);let o=0;use.forEach((u,i)=>{if(u){const part=x.subarray(i*size,(i+1)*size);y.set(part,o);o+=part.length}})});
-  return out;
-},"no-silence.wav");
-$("loud").onclick=()=>audioTool(buf=>{
-  const d=channels(buf);let peak=0;
-  d.forEach(x=>x.forEach(n=>{peak=Math.max(peak,Math.abs(n))}));
-  if(peak)d.forEach(x=>x.forEach((n,i)=>{x[i]=n*.95/peak}));
-  return buf;
-},"loud.wav");
+$("clean").onclick=()=>{
+  const f=$("vfile").files[0],say=t=>$("msg2").textContent=t;
+  if(!f)return say("Pehle file chuno.");
+  if(f.size>15*1024*1024)return say("File 15 MB se chhoti rakho.");
+  const body=new FormData();body.append("audio",f);
+  ["noise","silence"].forEach(k=>{if($(k).checked)body.append(k,"1")});if($("loudness").checked)body.append("loud","1");
+  const x=new XMLHttpRequest(),t0=Date.now();let timer;
+  const end=t=>{clearInterval(timer);$("clean").disabled=false;say(t)};
+  $("clean").disabled=true;$("out").hidden=true;say("Upload ho raha hai.");
+  x.open("POST","/clean");x.responseType="blob";x.timeout=200000;
+  x.upload.onprogress=e=>say("Upload "+Math.round(e.loaded/e.total*100)+"%");
+  x.upload.onload=()=>{timer=setInterval(()=>say("Server saaf kar raha hai, "+Math.round((Date.now()-t0)/1000)+" sec."),500)};
+  x.onload=async()=>{
+    if(x.status!==200){let m="Server busy hai. Thodi der baad try karo.";try{m=JSON.parse(await x.response.text()).error}catch{}return end(m)}
+    $("preview").src=$("dl").href=URL.createObjectURL(x.response);$("dl").download="clean.mp3";$("out").hidden=false;
+    end("Ho gaya. Sunke check karo, phir download.")};
+  x.onerror=x.ontimeout=()=>end("Server se jawab nahi aaya. Dobara try karo.");
+  x.send(body);
+};
 
 $("vid").onchange=()=>{const f=$("vid").files[0];if(f){$("v").src=URL.createObjectURL(f);$("vbox").hidden=false}};
 const nudge=d=>{$("v").pause();$("v").currentTime+=d/30};
